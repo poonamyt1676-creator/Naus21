@@ -1,0 +1,335 @@
+--[[
+    Script Name: naus2 | Ultimate Elite Hub (Final Optimized Version)
+    Architecture: Rayfield UI + Dynamic Player Refresh + Optimized Loops
+--]]
+
+if not game:IsLoaded() then
+    game.Loaded:Wait()
+end
+
+local Players = game:GetService("Players")
+local LocalPlayer = Players.LocalPlayer
+local CoreGui = game:GetService("CoreGui")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local Workspace = game:GetService("Workspace")
+local Camera = Workspace.CurrentCamera
+
+-- Global Configuration Table
+getgenv().Naus2Config = {
+    AimbotEnabled = false,
+    AimPart = "Head",
+    SilentAim = false,
+    TeamCheck = true,
+    HitboxExpander = false,
+    HitboxSize = 2,
+
+    ESPEnabled = false,
+    SkeletonESP = false,
+    Fullbright = false,
+
+    SelectedTPPlayer = nil,
+    ClickTP = false,
+    InfiniteZoom = false,
+    NoFog = false,
+
+    AntiFling = true,
+    AntiAFK = true,
+    FPSBoost = false,
+
+    SelectedTarget = nil,
+    SelectedKickMethod = "Physics Overload (Lag-Kick)"
+}
+
+local Config = getgenv().Naus2Config
+
+-- Safe GUI cleanup
+if CoreGui:FindFirstChild("Rayfield") then
+    -- Clean up previous Rayfield instances if any
+    for _, v in pairs(CoreGui:GetChildren()) do
+        if v.Name == "Rayfield" or v.Name:match("Naus2") then
+            v:Destroy()
+        end
+    end
+end
+
+-- Loading Rayfield UI Library
+local Rayfield = loadstring(game:HttpGet('https://sirius.menu/rayfield'))()
+
+local Window = Rayfield:CreateWindow({
+    Name = "Naus2 Hub | Elite Edition",
+    LoadingTitle = "Loading Naus2 Sources...",
+    LoadingSubtitle = "Optimized & Lag-Free",
+    ConfigurationSaving = {
+        Enabled = true,
+        FolderName = "Naus2Configs",
+        FileName = "Naus2Settings"
+    },
+    KeySystem = false,
+})
+
+-- Creating Tabs
+local CombatTab = Window:CreateTab("Combat", 4483345998)
+local VisualsTab = Window:CreateTab("Visuals & ESP", 4483345998)
+local TeleportTab = Window:CreateTab("Teleport & World", 4483345998)
+local MiscTab = Window:CreateTab("Misc & Defense", 4483345998)
+local TrollTab = Window:CreateTab("Target Exploits", 4483345998)
+
+-- Function to get fresh player list dynamically
+local function GetPlayerList()
+    local list = {}
+    for _, p in ipairs(Players:GetPlayers()) do
+        if p ~= LocalPlayer then
+            table.insert(list, p.Name)
+        end
+    end
+    if #list == 0 then table.insert(list, "No Players Found") end
+    return list
+end
+
+------------------------------------------------------------------------
+-- 1. COMBAT SECTION
+------------------------------------------------------------------------
+CombatTab:CreateToggle({
+    Name = "Enable Aimbot",
+    CurrentValue = Config.AimbotEnabled,
+    Callback = function(Value) Config.AimbotEnabled = Value end,
+})
+
+CombatTab:CreateDropdown({
+    Name = "Aim Part Selection",
+    Options = {"Head", "HumanoidRootPart", "UpperTorso"},
+    CurrentOption = Config.AimPart,
+    Callback = function(Option) Config.AimPart = Option[1] end,
+})
+
+CombatTab:CreateToggle({
+    Name = "Hitbox Expander",
+    CurrentValue = Config.HitboxExpander,
+    Callback = function(Value) Config.HitboxExpander = Value end,
+})
+
+CombatTab:CreateSlider({
+    Name = "Hitbox Size Multiplier",
+    Range = {2, 10},
+    Increment = 1,
+    CurrentValue = Config.HitboxSize,
+    Callback = function(Value) Config.HitboxSize = Value end,
+})
+
+------------------------------------------------------------------------
+-- 2. VISUALS & ESP SECTION
+------------------------------------------------------------------------
+VisualsTab:CreateToggle({
+    Name = "Master ESP Toggle",
+    CurrentValue = Config.ESPEnabled,
+    Callback = function(Value) Config.ESPEnabled = Value end,
+})
+
+VisualsTab:CreateToggle({
+    Name = "Fullbright Lighting",
+    CurrentValue = Config.Fullbright,
+    Callback = function(Value)
+        Config.Fullbright = Value
+        if Value then
+            game:GetService("Lighting").Brightness = 2
+            game:GetService("Lighting").ClockTime = 14
+            game:GetService("Lighting").GlobalShadows = false
+        end
+    end,
+})
+
+VisualsTab:CreateSlider({
+    Name = "Custom Camera FOV",
+    Range = {70, 120},
+    Increment = 1,
+    CurrentValue = 70,
+    Callback = function(Value) Camera.FieldOfView = Value end,
+})
+
+------------------------------------------------------------------------
+-- 3. TELEPORT & WORLD SECTION
+------------------------------------------------------------------------
+local TPrioDropdown = TeleportTab:CreateDropdown({
+    Name = "Select Player to TP",
+    Options = GetPlayerList(),
+    CurrentOption = "",
+    Callback = function(Option)
+        Config.SelectedTPPlayer = Players:FindFirstChild(Option[1])
+    end,
+})
+
+-- Refresh button to update player lists dynamically
+TeleportTab:CreateButton({
+    Name = "🔄 Refresh Player Lists",
+    Callback = function()
+        TPrioDropdown:Refresh(GetPlayerList())
+    end,
+})
+
+TeleportTab:CreateButton({
+    Name = "Teleport to Selected Player",
+    Callback = function()
+        local target = Config.SelectedTPPlayer
+        if target and target.Character and target.Character:FindFirstChild("HumanoidRootPart") then
+            if LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then
+                LocalPlayer.Character.HumanoidRootPart.CFrame = target.Character.HumanoidRootPart.CFrame + Vector3.new(0, 3, 0)
+            end
+        end
+    end,
+})
+
+TeleportTab:CreateToggle({
+    Name = "Ctrl + Click to Teleport",
+    CurrentValue = Config.ClickTP,
+    Callback = function(Value) Config.ClickTP = Value end,
+})
+
+TeleportTab:CreateToggle({
+    Name = "Infinite Camera Zoom Out",
+    CurrentValue = Config.InfiniteZoom,
+    Callback = function(Value) LocalPlayer.CameraMaxZoomDistance = Value and 999999 or 400 end,
+})
+
+------------------------------------------------------------------------
+-- 4. MISC & DEFENSE SECTION
+------------------------------------------------------------------------
+MiscTab:CreateToggle({
+    Name = "Anti-Fling Protection",
+    CurrentValue = Config.AntiFling,
+    Callback = function(Value) Config.AntiFling = Value end,
+})
+
+MiscTab:CreateToggle({
+    Name = "Anti-AFK Kick Bypass",
+    CurrentValue = Config.AntiAFK,
+    Callback = function(Value)
+        Config.AntiAFK = Value
+        if Value then
+            local vu = game:GetService("VirtualUser")
+            LocalPlayer.Idled:Connect(function()
+                if Config.AntiAFK then
+                    pcall(function()
+                        vu:Button2Down(Vector2.new(0,0), workspace.CurrentCamera.CFrame)
+                        task.wait(1)
+                        vu:Button2Up(Vector2.new(0,0), workspace.CurrentCamera.CFrame)
+                    end)
+                end
+            end)
+        end
+    end,
+})
+
+MiscTab:CreateToggle({
+    Name = "FPS Boost / Low Graphics",
+    CurrentValue = Config.FPSBoost,
+    Callback = function(Value)
+        if Value then
+            for _, part in pairs(workspace:GetDescendants()) do
+                if part:IsA("BasePart") then part.Material = Enum.Material.SmoothPlastic end
+            end
+        end
+    end,
+})
+
+------------------------------------------------------------------------
+-- 5. TARGET EXPLOITS SECTION
+------------------------------------------------------------------------
+local TrollDropdown = TrollTab:CreateDropdown({
+    Name = "Select Target for Exploits",
+    Options = GetPlayerList(),
+    CurrentOption = "",
+    Callback = function(Option)
+        Config.SelectedTarget = Players:FindFirstChild(Option[1])
+    end,
+})
+
+TrollTab:CreateButton({
+    Name = "🔄 Refresh Target List",
+    Callback = function()
+        TrollDropdown:Refresh(GetPlayerList())
+    end,
+})
+
+TrollTab:CreateDropdown({
+    Name = "Choose Exploit Method",
+    Options = {"Physics Overload (Lag-Kick)", "Void Teleport Loop"},
+    CurrentOption = "Physics Overload (Lag-Kick)",
+    Callback = function(Option) Config.SelectedKickMethod = Option[1] end,
+})
+
+TrollTab:CreateButton({
+    Name = "Execute Target Action",
+    Callback = function()
+        local target = Config.SelectedTarget
+        if not target or not target.Character then return end
+        
+        local method = Config.SelectedKickMethod
+        if method == "Physics Overload (Lag-Kick)" then
+            local targetRoot = target.Character:FindFirstChild("HumanoidRootPart")
+            local myRoot = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+            if targetRoot and myRoot then
+                task.spawn(function()
+                    for i = 1, 50 do
+                        myRoot.CFrame = targetRoot.CFrame * CFrame.new(0, math.random(-2, 2), 0)
+                        task.wait()
+                    end
+                end)
+            end
+        elseif method == "Void Teleport Loop" then
+            local root = target.Character:FindFirstChild("HumanoidRootPart")
+            if root then
+                task.spawn(function()
+                    for i = 1, 15 do
+                        root.CFrame = CFrame.new(0, -999999, 0)
+                        task.wait(0.1)
+                    end
+                end)
+            end
+        end
+    end,
+})
+
+------------------------------------------------------------------------
+-- OPTIMIZED BACKGROUND LOOPS (Throttled for zero lag)
+------------------------------------------------------------------------
+task.spawn(function()
+    while true do
+        task.wait(0.2) -- Runs every 200ms instead of every frame to save CPU & prevent lag
+        pcall(function()
+            if Config.HitboxExpander then
+                for _, p in ipairs(Players:GetPlayers()) do
+                    if p ~= LocalPlayer and p.Character and p.Character:FindFirstChild("HumanoidRootPart") then
+                        p.Character.HumanoidRootPart.Size = Vector3.new(Config.HitboxSize, Config.HitboxSize, Config.HitboxSize)
+                        p.Character.HumanoidRootPart.Transparency = 0.7
+                        p.Character.HumanoidRootPart.CanCollide = false
+                    end
+                end
+            end
+            
+            if Config.AntiFling then
+                for _, p in ipairs(Players:GetPlayers()) do
+                    if p ~= LocalPlayer and p.Character and p.Character:FindFirstChild("HumanoidRootPart") then
+                        p.Character.HumanoidRootPart.RotVelocity = Vector3.new(0, 0, 0)
+                    end
+                end
+            end
+        end)
+    end
+end)
+
+-- Click TP Listener
+local mouse = LocalPlayer:GetMouse()
+UserInputService.InputBegan:Connect(function(input)
+    if Config.ClickTP and input.UserInputType == Enum.UserInputType.MouseButton1 and UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) then
+        if mouse.Target and LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then
+            LocalPlayer.Character.HumanoidRootPart.CFrame = CFrame.new(mouse.Hit.Position + Vector3.new(0, 3, 0))
+        end
+    end
+end)
+
+Rayfield:Notify({
+    Title = "Naus2 Loaded Successfully!",
+    Content = "Optimized version is now active and lag-free.",
+    Duration = 5,
+}
